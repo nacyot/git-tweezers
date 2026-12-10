@@ -45,6 +45,24 @@ describe('Hunk Staging Edge Cases', () => {
       expect(cached).toContain('MODIFIED C')
     })
 
+    it('should stage only the selected hunks when a selector repeats', async () => {
+      const lines = Array.from({ length: 30 }, (_, i) => `Line ${i + 1}`)
+      writeFileSync(join(tempDir, 'f.txt'), lines.join('\n') + '\n')
+      git('add .', tempDir)
+      git('commit -m init', tempDir)
+
+      lines[0] = 'MODIFIED A'
+      lines[14] = 'MODIFIED B'
+      lines[25] = 'MODIFIED C'
+      writeFileSync(join(tempDir, 'f.txt'), lines.join('\n') + '\n')
+
+      await staging.stageHunks('f.txt', ['1', '1', '3'])
+      const cached = git('diff --cached', tempDir)
+      expect(cached).toContain('MODIFIED A')
+      expect(cached).not.toContain('MODIFIED B')
+      expect(cached).toContain('MODIFIED C')
+    })
+
     it('should use fast path (git add) when all hunks selected', async () => {
       const lines = Array.from({ length: 20 }, (_, i) => `Line ${i + 1}`)
       writeFileSync(join(tempDir, 'f.txt'), lines.join('\n') + '\n')
@@ -103,6 +121,44 @@ describe('Hunk Staging Edge Cases', () => {
       await staging.stageHunk('f.txt', '1', { precise: true })
       const cached = git('diff --cached', tempDir)
       expect(cached).toContain('PRECISE CHANGE')
+    })
+
+    it('should stage a precise insertion below an unstaged insertion at its own position', async () => {
+      const lines = Array.from({ length: 20 }, (_, i) => `Line ${i + 1}`)
+      writeFileSync(join(tempDir, 'f.txt'), lines.join('\n') + '\n')
+      git('add .', tempDir)
+      git('commit -m init', tempDir)
+
+      const modified = [...lines]
+      modified.splice(10, 0, 'INSERT B')
+      modified.splice(1, 0, 'INSERT A1', 'INSERT A2')
+      writeFileSync(join(tempDir, 'f.txt'), modified.join('\n') + '\n')
+
+      await staging.stageHunk('f.txt', '2', { precise: true })
+
+      const expected = [...lines]
+      expected.splice(10, 0, 'INSERT B')
+      expect(git('show :f.txt', tempDir)).toBe(expected.join('\n'))
+    })
+
+    it('should stage precise hunks selected out of file order', async () => {
+      const lines = Array.from({ length: 20 }, (_, i) => `Line ${i + 1}`)
+      writeFileSync(join(tempDir, 'f.txt'), lines.join('\n') + '\n')
+      git('add .', tempDir)
+      git('commit -m init', tempDir)
+
+      const modified = [...lines]
+      modified.splice(15, 0, 'INSERT C')
+      modified.splice(10, 0, 'INSERT B')
+      modified.splice(1, 0, 'INSERT A1', 'INSERT A2')
+      writeFileSync(join(tempDir, 'f.txt'), modified.join('\n') + '\n')
+
+      await staging.stageHunks('f.txt', ['3', '1'], { precise: true })
+
+      const expected = [...lines]
+      expected.splice(15, 0, 'INSERT C')
+      expected.splice(1, 0, 'INSERT A1', 'INSERT A2')
+      expect(git('show :f.txt', tempDir)).toBe(expected.join('\n'))
     })
   })
 
