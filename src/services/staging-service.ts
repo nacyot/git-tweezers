@@ -271,17 +271,20 @@ export class StagingService {
     const hunks = this.cache.mapHunks(filePath, file.hunks)
     
     // Find all selected hunks
-    const selectedHunks: HunkInfo[] = []
+    const foundHunks = new Set<HunkInfo>()
     const notFoundSelectors: Array<number | string> = []
-    
+
     for (const selector of hunkSelectors) {
       const hunk = this.cache.findHunk(hunks, selector)
       if (hunk) {
-        selectedHunks.push(hunk)
+        foundHunks.add(hunk)
       } else {
         notFoundSelectors.push(selector)
       }
     }
+
+    // Keep file order and drop repeated selectors
+    const selectedHunks = hunks.filter(hunk => foundHunks.has(hunk))
     
     if (notFoundSelectors.length > 0) {
       this.throwHunkNotFound(
