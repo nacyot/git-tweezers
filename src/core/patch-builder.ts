@@ -45,9 +45,12 @@ export class PatchBuilder {
       patches.push(`+++ b/${file.newPath}`)
       
       // Add hunks
+      let offset = 0
       for (const hunk of file.hunks) {
-        patches.push(hunk.header)
-        
+        const recalculated = this.recalculateHunkBounds(hunk.header, offset)
+        patches.push(recalculated.header)
+        offset += recalculated.delta
+
         // Process all changes in the hunk
         for (let i = 0; i < hunk.changes.length; i++) {
           const change = hunk.changes[i]
@@ -166,6 +169,28 @@ export class PatchBuilder {
     return {
       header: newHeader,
       changes: newExtendedLineChanges,
+    }
+  }
+
+  /**
+   * Recalculate the new bounds of a hunk after including hunks above it which are also being staged
+   */
+  private recalculateHunkBounds(header: string, offset: number): { header: string; delta: number } {
+    const match = header.match(/^@@ -(\d+)(?:,(\d+))? \+(\d+)((?:,(\d+))? @@.*)$/)
+    if (!match) {
+      throw new Error('Invalid hunk header')
+    }
+
+    const oldStart = parseInt(match[1], 10)
+    const oldLines = match[2] === undefined ? 1 : parseInt(match[2], 10)
+    const newLines = match[5] === undefined ? 1 : parseInt(match[5], 10)
+    // An empty range starts at the line before it
+    const newStart = oldStart + offset + (oldLines === 0 ? 1 : 0) - (newLines === 0 ? 1 : 0)
+    const oldRange = match[2] === undefined ? `${oldStart}` : `${oldStart},${oldLines}`
+
+    return {
+      header: `@@ -${oldRange} +${newStart}${match[4]}`,
+      delta: newLines - oldLines,
     }
   }
 

@@ -73,7 +73,7 @@ describe('PatchBuilder', () => {
       
       const patch = builder.buildHunkPatch(multiHunkFile, 1)
       expect(patch).not.toBeNull()
-      expect(patch).toContain('@@ -10,3 +11,3 @@')
+      expect(patch).toContain('@@ -10,3 +10,3 @@')
       expect(patch).not.toContain('@@ -1,3 +1,4 @@')
     })
 
