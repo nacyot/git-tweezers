@@ -76,6 +76,38 @@ export class LineMapper {
   }
 
   /**
+   * Get the deletions covered by specific NEW file line numbers: those replaced
+   * by a selected addition, and those with the lines on both sides selected
+   */
+  static getCoveredDeletions(
+    hunk: ParsedHunk,
+    targetLines: Set<number>
+  ): ExtendedLineChange[] {
+    let newLine = hunk.newStart
+    let pending: ExtendedLineChange[] = []
+    const covered: ExtendedLineChange[] = []
+
+    for (const change of hunk.changes) {
+      if (change.type === 'DeletedLine') {
+        pending.push(change)
+        continue
+      }
+      // Deletions at the start of the file have no line before them
+      const beforeSelected = newLine === 1 || targetLines.has(newLine - 1)
+      if (targetLines.has(newLine) && (change.type === 'AddedLine' || beforeSelected)) {
+        covered.push(...pending)
+      }
+      pending = []
+      newLine++
+    }
+    // Deletions at the end of the file have no line after them
+    if (targetLines.has(newLine - 1)) {
+      covered.push(...pending)
+    }
+    return covered
+  }
+
+  /**
    * Check if a change needs its EOF newline pair
    * This happens when adding a line after a line that has no newline
    */
@@ -118,6 +150,22 @@ export class LineMapper {
   }
   
   /**
+   * Get the deletions at specific OLD file line numbers
+   */
+  static getDeletedChanges(
+    hunk: ParsedHunk,
+    targetLines: Set<number>
+  ): ExtendedLineChange[] {
+    const deleted: ExtendedLineChange[] = []
+    for (const [lineNum, change] of this.mapOldLinesToChanges(hunk)) {
+      if (change.type === 'DeletedLine' && targetLines.has(lineNum)) {
+        deleted.push(change)
+      }
+    }
+    return deleted
+  }
+
+  /**
    * Get all changes needed for staging specific lines
    * This includes handling EOF newline dependencies
    */
@@ -139,21 +187,9 @@ export class LineMapper {
       if (change && change.type === 'AddedLine') {
         required.add(change)
 
-        // Include paired DeletedLines for replacement patterns
-        // Walk backwards from this AddedLine through preceding DeletedLines
-        const addIdx = hunk.changes.indexOf(change)
-        for (let j = addIdx - 1; j >= 0; j--) {
-          const prev = hunk.changes[j]
-          if (prev.type === 'DeletedLine') {
-            required.add(prev)
-          } else {
-            break // Stop at first non-DeletedLine
-          }
-        }
-
         // Special handling for EOF newline dependencies
         // Check if there's a delete-add pair for the previous line
-        const index = addIdx
+        const index = hunk.changes.indexOf(change)
         
         // Look for pattern: DeletedLine (no eol) followed by AddedLine (with eol)
         if (index >= 2) {
@@ -173,17 +209,7 @@ export class LineMapper {
       }
     }
 
-    // Second pass: if no additions found, try OLD file line numbers for deletions
-    if (required.size === 0) {
-      const oldLineMap = this.mapOldLinesToChanges(hunk)
-
-      for (const lineNum of targetLines) {
-        const change = oldLineMap.get(lineNum)
-        if (change && change.type === 'DeletedLine') {
-          required.add(change)
-        }
-      }
-    }
+    this.getCoveredDeletions(hunk, targetLines).forEach(change => required.add(change))
 
     // Convert to array and sort by original order
     const sortedChanges: ExtendedLineChange[] = []

@@ -107,6 +107,30 @@ describe('Lines Staging Edge Cases', () => {
       expect(cached).toContain('-remove')
     })
 
+    it('should stage only the deletions of a replacement with old', async () => {
+      writeFileSync(join(tempDir, 'f.txt'), 'a\nb\nc\n')
+      git('add .', tempDir)
+      git('commit -m init', tempDir)
+      writeFileSync(join(tempDir, 'f.txt'), 'A\nB\nc\n')
+
+      await staging.stageLines('f.txt', 2, 2, { old: true })
+      expect(git('show :f.txt', tempDir)).toBe('a\nc')
+
+      await staging.stageLines('f.txt', 1, 1, { old: true })
+      expect(git('show :f.txt', tempDir)).toBe('c')
+    })
+
+    it('should throw with old when no deletions are selected', async () => {
+      writeFileSync(join(tempDir, 'f.txt'), 'A\nC\n')
+      git('add .', tempDir)
+      git('commit -m init', tempDir)
+      writeFileSync(join(tempDir, 'f.txt'), 'A\nB\nC\n')
+
+      await expect(
+        staging.stageLines('f.txt', 2, 2, { old: true })
+      ).rejects.toThrow('No changes found in old lines 2')
+    })
+
     it('should throw for out-of-range lines', async () => {
       writeFileSync(join(tempDir, 'f.txt'), 'A\nB\n')
       git('add .', tempDir)
@@ -160,6 +184,46 @@ describe('Lines Staging Edge Cases', () => {
       // Stage the addition
       const hunks = await staging.listHunksWithInfo('f.txt')
       expect(hunks.length).toBeGreaterThanOrEqual(1)
+    })
+
+    it('should stage deletion between context lines within the range', async () => {
+      writeFileSync(join(tempDir, 'f.txt'), 'call(\n  a,\n  x,\n  y,\n  b,\n)\n')
+      git('add .', tempDir)
+      git('commit -m init', tempDir)
+      writeFileSync(join(tempDir, 'f.txt'), 'call(\n  a2,\n  x,\n  b,\n  c,\n)\n')
+
+      await staging.stageLines('f.txt', 2, 5)
+      expect(git('show :f.txt', tempDir)).toBe('call(\n  a2,\n  x,\n  b,\n  c,\n)')
+    })
+
+    it('should stage deletion within the range in a different hunk from the addition', async () => {
+      writeFileSync(join(tempDir, 'f.txt'), 'a\nb\nc\nremoved\nd\n')
+      git('add .', tempDir)
+      git('commit -m init', tempDir)
+      writeFileSync(join(tempDir, 'f.txt'), 'n1\nn2\nn3\nn4\nn5\na\nb\nc\nd\n')
+
+      await staging.stageLines('f.txt', 5, 9)
+      expect(git('show :f.txt', tempDir)).toBe('n5\na\nb\nc\nd')
+    })
+
+    it('should choose line numbering separately for each range', async () => {
+      writeFileSync(join(tempDir, 'f.txt'), 'a\nremoved\nb\n')
+      git('add .', tempDir)
+      git('commit -m init', tempDir)
+      writeFileSync(join(tempDir, 'f.txt'), 'a\nb\nnew\n')
+
+      await staging.stageLineRanges('f.txt', [{ start: 2, end: 2 }, { start: 3, end: 3 }])
+      expect(git('show :f.txt', tempDir)).toBe('a\nb\nnew')
+    })
+
+    it('should not stage deletion between two ranges', async () => {
+      writeFileSync(join(tempDir, 'f.txt'), 'a\nremoved\nb\n')
+      git('add .', tempDir)
+      git('commit -m init', tempDir)
+      writeFileSync(join(tempDir, 'f.txt'), 'n1\na\nb\nn2\n')
+
+      await staging.stageLineRanges('f.txt', [{ start: 1, end: 2 }, { start: 3, end: 4 }])
+      expect(git('show :f.txt', tempDir)).toBe('n1\na\nremoved\nb\nn2')
     })
   })
 

@@ -95,6 +95,19 @@ describe('Lines CLI E2E', () => {
       const cached = await execa('git', ['diff', '--cached'], { cwd: tempDir })
       expect(cached.stdout).toBe('')
     })
+
+    it('should show one patch for multiple ranges in one hunk', async () => {
+      await writeFile(join(tempDir, 'f.txt'), 'ctx1\nctx2\n')
+      await execa('git', ['add', '.'], { cwd: tempDir })
+      await execa('git', ['commit', '-m', 'init'], { cwd: tempDir })
+      await writeFile(join(tempDir, 'f.txt'), 'ctx1\nA\nB\nC\nctx2\n')
+
+      const result = await run(['lines', 'f.txt', '2,4', '-d'], tempDir)
+      expect(result.exitCode).toBe(0)
+      const output = result.stdout + result.stderr
+      expect(output.match(/^diff --git/gm)).toHaveLength(1)
+      expect(output).toContain('+A\n+C\n')
+    })
   })
 
   describe('Addition lines', () => {
@@ -125,6 +138,19 @@ describe('Lines CLI E2E', () => {
       const cached = await execa('git', ['diff', '--cached'], { cwd: tempDir })
       expect(cached.stdout).toContain('-B')
       expect(cached.stdout).toContain('-C')
+    })
+
+    it('should stage only deleted lines with --old', async () => {
+      await writeFile(join(tempDir, 'f.txt'), 'A\nB\nC\nD\n')
+      await execa('git', ['add', '.'], { cwd: tempDir })
+      await execa('git', ['commit', '-m', 'init'], { cwd: tempDir })
+      await writeFile(join(tempDir, 'f.txt'), 'A\nD\nX\n')
+
+      const result = await run(['lines', 'f.txt', '2-3', '--old'], tempDir)
+      expect(result.exitCode).toBe(0)
+
+      const cached = await execa('git', ['show', ':f.txt'], { cwd: tempDir })
+      expect(cached.stdout).toBe('A\nD')
     })
   })
 

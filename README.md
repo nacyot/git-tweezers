@@ -155,6 +155,9 @@ tweeze lines src/index.ts 42
 # Stage multiple ranges (run multiple times)
 tweeze lines src/index.ts 10-15
 tweeze lines src/index.ts 25-30
+
+# Use line numbers from the already-staged version of the file
+tweeze lines src/index.ts 10-15 --old
 ```
 
 ### Dry-run mode
