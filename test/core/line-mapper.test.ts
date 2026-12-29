@@ -165,7 +165,45 @@ describe('LineMapper', () => {
       expect(result[2].type).toBe('AddedLine')
     })
 
-    it('should fallback to old-line numbers for deletion-only hunk (Bug 2 regression)', () => {
+    it('should include DeletedLine between context lines only when both are selected', () => {
+      const hunk = makeHunk({
+        changes: [
+          makeChange('DeletedLine', 'a'),
+          makeChange('AddedLine', 'a2'),
+          makeChange('UnchangedLine', 'x'),
+          makeChange('DeletedLine', 'y'),
+          makeChange('UnchangedLine', 'b'),
+          makeChange('AddedLine', 'c'),
+        ],
+      })
+      const both = LineMapper.getRequiredChanges(hunk, new Set([2, 3, 4]))
+      expect(both.map(c => c.content)).toEqual(['y', 'c'])
+
+      const after = LineMapper.getRequiredChanges(hunk, new Set([3, 4]))
+      expect(after.map(c => c.content)).toEqual(['c'])
+
+      const before = LineMapper.getRequiredChanges(hunk, new Set([1, 2]))
+      expect(before.map(c => c.content)).toEqual(['a', 'a2'])
+    })
+
+    it('should include DeletedLine at the start or end of the file when its neighbor is selected', () => {
+      const hunk = makeHunk({
+        changes: [
+          makeChange('DeletedLine', 'first'),
+          makeChange('UnchangedLine', 'a'),
+          makeChange('AddedLine', 'new'),
+          makeChange('UnchangedLine', 'b'),
+          makeChange('DeletedLine', 'last'),
+        ],
+      })
+      const start = LineMapper.getRequiredChanges(hunk, new Set([1, 2]))
+      expect(start.map(c => c.content)).toEqual(['first', 'new'])
+
+      const end = LineMapper.getRequiredChanges(hunk, new Set([2, 3]))
+      expect(end.map(c => c.content)).toEqual(['new', 'last'])
+    })
+
+    it('should get deletions by old-line numbers for deletion-only hunk (Bug 2 regression)', () => {
       const hunk = makeHunk({
         oldStart: 5, newStart: 5,
         changes: [
@@ -175,7 +213,7 @@ describe('LineMapper', () => {
         ],
       })
       // Use old-line numbers since no AddedLines exist
-      const result = LineMapper.getRequiredChanges(hunk, new Set([5, 6]))
+      const result = LineMapper.getDeletedChanges(hunk, new Set([5, 6]))
       expect(result).toHaveLength(2)
       expect(result[0].content).toBe('removed A')
       expect(result[1].content).toBe('removed B')
