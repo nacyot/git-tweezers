@@ -6,7 +6,9 @@ import { parseLineRanges, formatRanges } from '../utils/range-parser.js'
 import { GitWrapper } from '../core/git-wrapper.js'
 
 export default class Lines extends Command {
-  static description = 'Stage specific lines or line ranges from a file'
+  static description = `Stage specific lines or line ranges from a file
+
+Line numbers refer to the current version of the file. If a hunk has no selected added lines, the numbers refer to the already-staged version instead.`
 
   static examples = [
     '<%= config.bin %> <%= command.id %> src/index.ts 10-15',

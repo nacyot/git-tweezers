@@ -161,6 +161,16 @@ describe('Lines Staging Edge Cases', () => {
       const hunks = await staging.listHunksWithInfo('f.txt')
       expect(hunks.length).toBeGreaterThanOrEqual(1)
     })
+
+    it('should stage deletion between context lines within the range', async () => {
+      writeFileSync(join(tempDir, 'f.txt'), 'call(\n  a,\n  x,\n  y,\n  b,\n)\n')
+      git('add .', tempDir)
+      git('commit -m init', tempDir)
+      writeFileSync(join(tempDir, 'f.txt'), 'call(\n  a2,\n  x,\n  b,\n  c,\n)\n')
+
+      await staging.stageLines('f.txt', 2, 5)
+      expect(git('show :f.txt', tempDir)).toBe('call(\n  a2,\n  x,\n  b,\n  c,\n)')
+    })
   })
 
   describe('No changes', () => {
