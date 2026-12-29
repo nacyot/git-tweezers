@@ -54,10 +54,7 @@ Line numbers refer to the current version of the file. If a hunk has no selected
         logger.info(`Staging lines ${formatRanges(ranges)} from ${args.file}`)
       }
       
-      // Stage each range
-      for (const range of ranges) {
-        await staging.stageLines(args.file, range.start, range.end, { dryRun })
-      }
+      await staging.stageLineRanges(args.file, ranges, { dryRun })
       
       if (!dryRun) {
         logger.success(`Staged lines ${formatRanges(ranges)} from ${args.file}`)

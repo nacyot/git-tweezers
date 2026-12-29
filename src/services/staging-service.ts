@@ -7,6 +7,7 @@ import type { HunkInfo } from '../types/hunk-info.js'
 import { HunkCacheService } from './hunk-cache-service.js'
 import { StagingError } from '../utils/staging-error.js'
 import { logger } from '../utils/logger.js'
+import { formatRanges, type LineRange } from '../utils/range-parser.js'
 
 export interface StageOptions {
   precise?: boolean // Use U0 context for finer control
@@ -195,33 +196,47 @@ export class StagingService {
     endLine: number,
     _options?: StageOptions
   ): Promise<void> {
+    await this.stageLineRanges(filePath, [{ start: startLine, end: endLine }], _options)
+  }
+
+  /**
+   * Stage several line ranges in a file as one patch
+   */
+  async stageLineRanges(
+    filePath: string,
+    ranges: LineRange[],
+    _options?: StageOptions
+  ): Promise<void> {
     await this.ensureTrackable(filePath, 'stage lines for')
 
     // For line-level staging, use U1 for better reliability
     const { file } = await this.getDiffForFile(filePath, 1)
     
-    // Collect target line numbers
-    const targetLines = new Set<number>()
-    for (let line = startLine; line <= endLine; line++) {
-      targetLines.add(line)
-    }
-    
     // Collect all required changes from all hunks
     const allSelectedChanges: ExtendedLineChange[] = []
-    
-    for (const hunk of file.hunks) {
-      const requiredChanges = LineMapper.getRequiredChanges(hunk, targetLines)
-      
-      if (requiredChanges.length > 0) {
-        logger.debug(`Hunk ${hunk.header}: Selected ${requiredChanges.length} changes`)
-        requiredChanges.forEach(c => logger.debug(`  ${c.type}: "${c.content}" (eol: ${c.eol})`))
 
-        allSelectedChanges.push(...requiredChanges)
+    for (const range of ranges) {
+      // Collect target line numbers
+      const targetLines = new Set<number>()
+      for (let line = range.start; line <= range.end; line++) {
+        targetLines.add(line)
+      }
+
+      for (const hunk of file.hunks) {
+        const requiredChanges = LineMapper.getRequiredChanges(hunk, targetLines)
+        
+        if (requiredChanges.length > 0) {
+          logger.debug(`Hunk ${hunk.header}: Selected ${requiredChanges.length} changes`)
+          requiredChanges.forEach(c => logger.debug(`  ${c.type}: "${c.content}" (eol: ${c.eol})`))
+
+          allSelectedChanges.push(...requiredChanges)
+        }
       }
     }
     
+    const lines = `lines ${formatRanges(ranges)}`
     if (allSelectedChanges.length === 0) {
-      throw new Error(`No changes found in lines ${startLine}-${endLine}`)
+      throw new Error(`No changes found in ${lines}`)
     }
     
     // Build a single patch with all selected changes
@@ -255,7 +270,7 @@ export class StagingService {
     const patch = this.builder.buildPatch([fileData])
     if (this.dryRunGuard(patch, _options)) return
 
-    await this.commitStaging(patch, ['--cached', '--recount'], `Stage lines ${startLine}-${endLine} from ${filePath}`, [filePath])
+    await this.commitStaging(patch, ['--cached', '--recount'], `Stage ${lines} from ${filePath}`, [filePath])
   }
 
   /**
