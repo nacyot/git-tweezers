@@ -172,6 +172,16 @@ describe('Lines Staging Edge Cases', () => {
       expect(git('show :f.txt', tempDir)).toBe('call(\n  a2,\n  x,\n  b,\n  c,\n)')
     })
 
+    it('should stage deletion within the range in a different hunk from the addition', async () => {
+      writeFileSync(join(tempDir, 'f.txt'), 'a\nb\nc\nremoved\nd\n')
+      git('add .', tempDir)
+      git('commit -m init', tempDir)
+      writeFileSync(join(tempDir, 'f.txt'), 'n1\nn2\nn3\nn4\nn5\na\nb\nc\nd\n')
+
+      await staging.stageLines('f.txt', 5, 9)
+      expect(git('show :f.txt', tempDir)).toBe('n5\na\nb\nc\nd')
+    })
+
     it('should choose line numbering separately for each range', async () => {
       writeFileSync(join(tempDir, 'f.txt'), 'a\nremoved\nb\n')
       git('add .', tempDir)

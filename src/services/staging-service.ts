@@ -222,16 +222,16 @@ export class StagingService {
         targetLines.add(line)
       }
 
-      for (const hunk of file.hunks) {
-        const requiredChanges = LineMapper.getRequiredChanges(hunk, targetLines)
-        
-        if (requiredChanges.length > 0) {
-          logger.debug(`Hunk ${hunk.header}: Selected ${requiredChanges.length} changes`)
-          requiredChanges.forEach(c => logger.debug(`  ${c.type}: "${c.content}" (eol: ${c.eol})`))
-
-          allSelectedChanges.push(...requiredChanges)
-        }
+      let requiredChanges = file.hunks.flatMap(hunk => LineMapper.getRequiredChanges(hunk, targetLines))
+      // Without additions, the whole range refers to OLD file line numbers
+      if (!requiredChanges.some(c => c.type === 'AddedLine')) {
+        requiredChanges = file.hunks.flatMap(hunk => LineMapper.getDeletedChanges(hunk, targetLines))
       }
+
+      logger.debug(`Lines ${formatRanges([range])}: Selected ${requiredChanges.length} changes`)
+      requiredChanges.forEach(c => logger.debug(`  ${c.type}: "${c.content}" (eol: ${c.eol})`))
+
+      allSelectedChanges.push(...requiredChanges)
     }
     
     const lines = `lines ${formatRanges(ranges)}`

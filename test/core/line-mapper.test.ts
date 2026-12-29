@@ -203,7 +203,7 @@ describe('LineMapper', () => {
       expect(end.map(c => c.content)).toEqual(['new', 'last'])
     })
 
-    it('should fallback to old-line numbers for deletion-only hunk (Bug 2 regression)', () => {
+    it('should get deletions by old-line numbers for deletion-only hunk (Bug 2 regression)', () => {
       const hunk = makeHunk({
         oldStart: 5, newStart: 5,
         changes: [
@@ -213,7 +213,7 @@ describe('LineMapper', () => {
         ],
       })
       // Use old-line numbers since no AddedLines exist
-      const result = LineMapper.getRequiredChanges(hunk, new Set([5, 6]))
+      const result = LineMapper.getDeletedChanges(hunk, new Set([5, 6]))
       expect(result).toHaveLength(2)
       expect(result[0].content).toBe('removed A')
       expect(result[1].content).toBe('removed B')

@@ -150,6 +150,22 @@ export class LineMapper {
   }
   
   /**
+   * Get the deletions at specific OLD file line numbers
+   */
+  static getDeletedChanges(
+    hunk: ParsedHunk,
+    targetLines: Set<number>
+  ): ExtendedLineChange[] {
+    const deleted: ExtendedLineChange[] = []
+    for (const [lineNum, change] of this.mapOldLinesToChanges(hunk)) {
+      if (change.type === 'DeletedLine' && targetLines.has(lineNum)) {
+        deleted.push(change)
+      }
+    }
+    return deleted
+  }
+
+  /**
    * Get all changes needed for staging specific lines
    * This includes handling EOF newline dependencies
    */
@@ -193,19 +209,7 @@ export class LineMapper {
       }
     }
 
-    if (required.size > 0) {
-      this.getCoveredDeletions(hunk, targetLines).forEach(change => required.add(change))
-    } else {
-      // Second pass: if no additions found, try OLD file line numbers for deletions
-      const oldLineMap = this.mapOldLinesToChanges(hunk)
-
-      for (const lineNum of targetLines) {
-        const change = oldLineMap.get(lineNum)
-        if (change && change.type === 'DeletedLine') {
-          required.add(change)
-        }
-      }
-    }
+    this.getCoveredDeletions(hunk, targetLines).forEach(change => required.add(change))
 
     // Convert to array and sort by original order
     const sortedChanges: ExtendedLineChange[] = []
