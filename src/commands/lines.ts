@@ -14,12 +14,17 @@ Line numbers refer to the current version of the file. If a range has no added l
     '<%= config.bin %> <%= command.id %> src/index.ts 10-15',
     '<%= config.bin %> <%= command.id %> src/index.ts 25',
     '<%= config.bin %> <%= command.id %> src/index.ts 10-15,20,25-30  # Multiple ranges',
+    '<%= config.bin %> <%= command.id %> src/index.ts 10-15 --old  # Line numbers from the already-staged version',
   ]
 
   static flags = {
     'dry-run': Flags.boolean({
       char: 'd',
       description: 'Show what would be staged without applying changes',
+      default: false,
+    }),
+    old: Flags.boolean({
+      description: 'Always use line numbers from the already-staged version of the file',
       default: false,
     }),
   }
@@ -54,7 +59,7 @@ Line numbers refer to the current version of the file. If a range has no added l
         logger.info(`Staging lines ${formatRanges(ranges)} from ${args.file}`)
       }
       
-      await staging.stageLineRanges(args.file, ranges, { dryRun })
+      await staging.stageLineRanges(args.file, ranges, { dryRun, old: flags.old })
       
       if (!dryRun) {
         logger.success(`Staged lines ${formatRanges(ranges)} from ${args.file}`)

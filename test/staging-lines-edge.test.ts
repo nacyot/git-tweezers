@@ -107,6 +107,30 @@ describe('Lines Staging Edge Cases', () => {
       expect(cached).toContain('-remove')
     })
 
+    it('should stage only the deletions of a replacement with old', async () => {
+      writeFileSync(join(tempDir, 'f.txt'), 'a\nb\nc\n')
+      git('add .', tempDir)
+      git('commit -m init', tempDir)
+      writeFileSync(join(tempDir, 'f.txt'), 'A\nB\nc\n')
+
+      await staging.stageLines('f.txt', 2, 2, { old: true })
+      expect(git('show :f.txt', tempDir)).toBe('a\nc')
+
+      await staging.stageLines('f.txt', 1, 1, { old: true })
+      expect(git('show :f.txt', tempDir)).toBe('c')
+    })
+
+    it('should throw with old when no deletions are selected', async () => {
+      writeFileSync(join(tempDir, 'f.txt'), 'A\nC\n')
+      git('add .', tempDir)
+      git('commit -m init', tempDir)
+      writeFileSync(join(tempDir, 'f.txt'), 'A\nB\nC\n')
+
+      await expect(
+        staging.stageLines('f.txt', 2, 2, { old: true })
+      ).rejects.toThrow('No changes found in old lines 2')
+    })
+
     it('should throw for out-of-range lines', async () => {
       writeFileSync(join(tempDir, 'f.txt'), 'A\nB\n')
       git('add .', tempDir)

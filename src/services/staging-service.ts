@@ -13,6 +13,7 @@ export interface StageOptions {
   precise?: boolean // Use U0 context for finer control
   cwd?: string
   dryRun?: boolean // Show what would be staged without applying
+  old?: boolean // Select removed lines by staged-version line number
 }
 
 export class StagingService {
@@ -224,7 +225,7 @@ export class StagingService {
 
       let requiredChanges = file.hunks.flatMap(hunk => LineMapper.getRequiredChanges(hunk, targetLines))
       // Without additions, the whole range refers to OLD file line numbers
-      if (!requiredChanges.some(c => c.type === 'AddedLine')) {
+      if (_options?.old || !requiredChanges.some(c => c.type === 'AddedLine')) {
         requiredChanges = file.hunks.flatMap(hunk => LineMapper.getDeletedChanges(hunk, targetLines))
       }
 
@@ -234,7 +235,7 @@ export class StagingService {
       allSelectedChanges.push(...requiredChanges)
     }
     
-    const lines = `lines ${formatRanges(ranges)}`
+    const lines = `${_options?.old ? 'old ' : ''}lines ${formatRanges(ranges)}`
     if (allSelectedChanges.length === 0) {
       throw new Error(`No changes found in ${lines}`)
     }

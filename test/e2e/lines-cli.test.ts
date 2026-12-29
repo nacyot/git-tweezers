@@ -139,6 +139,19 @@ describe('Lines CLI E2E', () => {
       expect(cached.stdout).toContain('-B')
       expect(cached.stdout).toContain('-C')
     })
+
+    it('should stage only deleted lines with --old', async () => {
+      await writeFile(join(tempDir, 'f.txt'), 'A\nB\nC\nD\n')
+      await execa('git', ['add', '.'], { cwd: tempDir })
+      await execa('git', ['commit', '-m', 'init'], { cwd: tempDir })
+      await writeFile(join(tempDir, 'f.txt'), 'A\nD\nX\n')
+
+      const result = await run(['lines', 'f.txt', '2-3', '--old'], tempDir)
+      expect(result.exitCode).toBe(0)
+
+      const cached = await execa('git', ['show', ':f.txt'], { cwd: tempDir })
+      expect(cached.stdout).toBe('A\nD')
+    })
   })
 
   describe('Replacement pattern (Bug 1 regression)', () => {
